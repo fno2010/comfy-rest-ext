@@ -108,6 +108,14 @@ def _layer_count(task: GenerationTask) -> int:
     )
 
 
+def _cache_key(task: GenerationTask) -> int:
+    return int(task.completed_at or task.created_at or 0)
+
+
+def _versioned(url: str, task: GenerationTask) -> str:
+    return f"{url}?v={_cache_key(task)}"
+
+
 def _summary(task: GenerationTask) -> dict:
     preview = _preview_path(task)
     base = f"/v2/extension/layers/{task.task_id}"
@@ -125,10 +133,11 @@ def _summary(task: GenerationTask) -> dict:
         if task.completed_at and task.started_at else None,
         "layer_count": _layer_count(task) if task.status == "completed" else 0,
         "params": task.params or {},
-        "input_image_url": f"{base}/assets/image/0" if task.ref_images else None,
-        "preview_url": f"{base}/preview" if preview else None,
-        "archive_url": f"{base}/content" if task.output_paths else None,
-        "psd_url": f"{base}/psd" if task.status == "completed" and task.output_paths else None,
+        "input_image_url": _versioned(f"{base}/assets/image/0", task) if task.ref_images else None,
+        "preview_url": _versioned(f"{base}/preview", task) if preview else None,
+        "archive_url": _versioned(f"{base}/content", task) if task.output_paths else None,
+        "psd_url": _versioned(f"{base}/psd", task)
+        if task.status == "completed" and task.output_paths else None,
         "error": {"message": task.error} if task.error else None,
     }
 
@@ -193,7 +202,10 @@ async def decompose(request: web.Request) -> web.Response:
     return web.json_response(
         _summary(task),
         status=202,
-        headers={"Location": f"/v2/extension/layers/{task.task_id}"},
+        headers={
+            "Location": f"/v2/extension/layers/{task.task_id}",
+            "Cache-Control": "no-store",
+        },
     )
 
 
@@ -215,7 +227,10 @@ async def list_layers(request: web.Request) -> web.Response:
         manager.restore(task)
         tasks.append(task)
     tasks.sort(key=lambda t: t.created_at or 0, reverse=True)
-    return web.json_response({"tasks": [_summary(t) for t in tasks]})
+    return web.json_response(
+        {"tasks": [_summary(t) for t in tasks]},
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @routes.get("/v2/extension/layers/{task_id}")
@@ -223,7 +238,7 @@ async def get_layer_task(request: web.Request) -> web.Response:
     task = _get_task(request.match_info["task_id"])
     if task is None:
         return _error(404, "Layers task not found")
-    return web.json_response(_summary(task))
+    return web.json_response(_summary(task), headers={"Cache-Control": "no-store"})
 
 
 def _final_preview_bytes(task: GenerationTask) -> Optional[bytes]:
@@ -277,12 +292,15 @@ async def get_layer_preview(request: web.Request) -> web.Response:
         return web.Response(
             body=flattened,
             content_type="image/png",
-            headers={"Content-Disposition": "inline"},
+            headers={"Content-Disposition": "inline", "Cache-Control": "no-store"},
         )
     preview = _preview_path(task)
     if not preview or not os.path.isfile(preview):
         return _error(409, "Preview is not available yet")
-    return web.FileResponse(preview, headers={"Content-Disposition": "inline"})
+    return web.FileResponse(
+        preview,
+        headers={"Content-Disposition": "inline", "Cache-Control": "no-store"},
+    )
 
 
 @routes.get("/v2/extension/layers/{task_id}/content")
@@ -306,6 +324,7 @@ async def get_layer_archive(request: web.Request) -> web.Response:
         content_type="application/zip",
         headers={
             "Content-Disposition": f'attachment; filename="{task.task_id}.zip"',
+            "Cache-Control": "no-store",
         },
     )
 
@@ -368,7 +387,10 @@ async def get_layer_psd(request: web.Request) -> web.Response:
     return web.Response(
         body=buf.getvalue(),
         content_type="image/vnd.adobe.photoshop",
-        headers={"Content-Disposition": f'attachment; filename="{task.task_id}.psd"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="{task.task_id}.psd"',
+            "Cache-Control": "no-store",
+        },
     )
 
 
@@ -397,14 +419,16 @@ async def list_layer_files(request: web.Request) -> web.Response:
             "right": int(entry.get("right", 0)),
             "bottom": int(entry.get("bottom", 0)),
             "depth": entry.get("depth"),
-            "url": f"/v2/extension/layers/{task.task_id}/layer/{index}/content",
+            "url": _versioned(
+                f"/v2/extension/layers/{task.task_id}/layer/{index}/content", task
+            ),
         })
     return web.json_response({
         "id": task.task_id,
         "width": int(manifest.get("width") or task.width or 0),
         "height": int(manifest.get("height") or task.height or 0),
         "layers": entries,
-    })
+    }, headers={"Cache-Control": "no-store"})
 
 
 @routes.get("/v2/extension/layers/{task_id}/layer/{index}/content")
@@ -427,7 +451,10 @@ async def get_layer_file(request: web.Request) -> web.Response:
     path = by_name.get(filename)
     if not path or not os.path.isfile(path):
         return _error(404, "Layer not found")
-    return web.FileResponse(path, headers={"Content-Disposition": "inline"})
+    return web.FileResponse(
+        path,
+        headers={"Content-Disposition": "inline", "Cache-Control": "no-store"},
+    )
 
 
 @routes.get("/v2/extension/layers/{task_id}/assets/image/{index}")
@@ -452,4 +479,7 @@ async def get_layer_input(request: web.Request) -> web.Response:
         return _error(404, "Asset not found")
     if not os.path.isfile(path):
         return _error(404, "Asset not found")
-    return web.FileResponse(path, headers={"Content-Disposition": "inline"})
+    return web.FileResponse(
+        path,
+        headers={"Content-Disposition": "inline", "Cache-Control": "no-store"},
+    )

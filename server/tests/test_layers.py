@@ -93,10 +93,10 @@ def test_layers_summary_reports_manifest_count(tmp_path):
     task = _task(output_paths=[str(manifest), str(preview)])
     summary = _summary(task)
     assert summary["layer_count"] == 2
-    assert summary["preview_url"].endswith("/preview")
-    assert summary["archive_url"].endswith("/content")
-    assert summary["psd_url"].endswith("/psd")
-    assert summary["input_image_url"].endswith("/assets/image/0")
+    assert summary["preview_url"].split("?")[0].endswith("/preview")
+    assert summary["archive_url"].split("?")[0].endswith("/content")
+    assert summary["psd_url"].split("?")[0].endswith("/psd")
+    assert summary["input_image_url"].split("?")[0].endswith("/assets/image/0")
 
 
 @pytest.mark.asyncio
