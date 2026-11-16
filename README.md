@@ -63,7 +63,16 @@ COMFY_REST_EXT_BASE_URL=https://comfy.example \
 npx skills add fno2010/comfy-rest-ext --skill comfy-rest-ext
 ```
 
-skill 不再默认信任 `PATH`。它通过 `skills/comfy-rest-ext/scripts/bootstrap-cli.sh` 读取 `cli-version`，校验 `PATH`/环境变量/缓存中的客户端版本，缺失或不匹配时下载精确版本的静态二进制并校验 checksum。不要求 Python/uv/pipx 或本地 ComfyUI。
+skill 不再默认信任 `PATH`。它通过 `skills/comfy-rest-ext/scripts/bootstrap-cli.sh` 读取 `cli-version`，解析精确版本的静态二进制，校验 checksum，并把版本持久化到 `$XDG_DATA_HOME/comfy-rest-ext/versions/`。默认安装会在新版本落地后更新 `latest` 和 `~/.local/bin/comfy-rest-ext`（不会覆盖外部文件），并回收旧版本；`.cache` 只放下载临时文件。不要求 Python/uv/pipx 或本地 ComfyUI。
+
+人类用户也可以直接使用同一个 bootstrap：
+
+```bash
+./skills/comfy-rest-ext/scripts/bootstrap-cli.sh
+comfy-rest-ext --version
+```
+
+默认模式会安装当前 pin 的 static binary 并建立稳定命令。`uv tool install` / `pipx` 只用于维护历史 Python 参考 CLI，不是首选安装路径。
 
 ### 升级已安装的 skill 和 CLI
 
@@ -87,17 +96,14 @@ npx skills list          # 或 npx skills list -g
 
 # 强制重装当前 pin；仅用于修复损坏安装
 ./scripts/bootstrap-cli.sh --refresh
+
+# 显式回收旧版本，默认 keep=2
+./scripts/bootstrap-cli.sh --gc
 ```
 
-`--check` 会同时报告 `COMFY_REST_EXT_CLI`、`PATH` 和版本化缓存中的候选版本。版本不匹配的客户端会被忽略；skill 应使用 bootstrap 返回的路径，而不是裸 `comfy-rest-ext`。
+`--check` 会同时报告 `COMFY_REST_EXT_CLI`、`PATH`、`$XDG_DATA_HOME` 和 `latest`/链接状态。版本不匹配的客户端会被忽略；skill 应使用 bootstrap 返回的路径，而不是裸 `comfy-rest-ext`。
 
-如果 PATH 中是 Python CLI（`comfy-rest-ext-cli`），它没有匹配的 `--version` 时会回退到受管静态二进制；也可以显式升级：
-
-```bash
-uv tool upgrade comfy-rest-ext-cli
-# 或
-pipx upgrade comfy-rest-ext-cli
-```
+如果历史上使用 Python CLI（`comfy-rest-ext-cli`），它没有匹配的 `--version` 时会被忽略并回退到受管静态二进制；升级/维护 Python 版可以用 `uv tool upgrade comfy-rest-ext-cli` 或 `pipx upgrade comfy-rest-ext-cli`，但这不是新安装的推荐入口。
 
 默认模型由 registry 决定，可用 `COMFY_REST_DEFAULT_MODEL` 显式指定；未配置时选择首个已注册视频模型。模型 adapter 的时长/任务/workflow 契约见 [`docs/adapter-contract.md`](docs/adapter-contract.md)。
 

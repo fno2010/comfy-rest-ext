@@ -12,10 +12,16 @@ npx skills add fno2010/comfy-rest-ext --skill comfy-rest-ext
 ```
 
 The skill resolves the client through `scripts/bootstrap-cli.sh`. The bundled
-`comfy-rest-ext/cli-version` file pins the exact release; bootstrap validates
-`PATH`, `COMFY_REST_EXT_CLI`, and the versioned cache, then downloads the
-matching static binary if necessary. It does not require Python, uv, pipx, a
-repository checkout, or a local ComfyUI install.
+`comfy-rest-ext/cli-version` file pins the exact release. Bootstrap stores
+versioned binaries under `$XDG_DATA_HOME/comfy-rest-ext/versions/`, keeps a
+managed `latest` symlink, and creates `~/.local/bin/comfy-rest-ext` when that
+path is absent or already managed. It uses `.cache` only for temporary
+downloads. It does not require Python, uv, pipx, a repository checkout, or a
+local ComfyUI install.
+
+The default invocation installs the exact pin and returns its absolute path.
+After a new installation it atomically refreshes `latest` and the managed PATH
+link, then prunes old versions. `--gc` is available for explicit maintenance.
 
 See [comfy-rest-ext/SKILL.md](comfy-rest-ext/SKILL.md) and its
 `references/` and `scripts/` directories.
@@ -44,7 +50,10 @@ Diagnose the resolved client without downloading:
 Version-mismatched candidates are ignored. The agent must use the path returned
 by bootstrap; a bare `comfy-rest-ext` from `PATH` is not assumed compatible.
 `--refresh` only repairs the pinned version; it is not the upgrade path.
+`--gc [--keep N]` removes old managed versions while protecting the current
+pin and `latest` target.
 
-If a Python CLI is intentionally used, upgrade it with `uv tool upgrade
-comfy-rest-ext-cli` or `pipx upgrade comfy-rest-ext-cli`; otherwise bootstrap
-falls back to the pinned static binary.
+The Python CLI is a legacy reference implementation; use the static binary
+from bootstrap as the primary entry point. If a Python CLI is intentionally
+used, upgrade it with `uv tool upgrade comfy-rest-ext-cli` or `pipx upgrade
+comfy-rest-ext-cli`.

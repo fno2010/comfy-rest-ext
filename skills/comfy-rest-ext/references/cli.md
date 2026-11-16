@@ -23,8 +23,10 @@ CLI="$(./scripts/bootstrap-cli.sh)"
 ```
 
 `./scripts/bootstrap-cli.sh --check` reports the required version and the
-`COMFY_REST_EXT_CLI`, `PATH`, and cache candidates without downloading.
-`--refresh` only repairs the pinned installation.
+`COMFY_REST_EXT_CLI`, `PATH`, data-store, `latest`, and managed-link candidates
+without downloading. `--refresh` only repairs the pinned installation;
+`--gc [--keep N]` prunes old managed versions while protecting the current pin
+and `latest` target.
 
 ## Profiles
 

@@ -17,8 +17,9 @@ CLI="$(./scripts/bootstrap-cli.sh)"
 ```
 
 - `../cli-version` is the exact CLI version this skill requires.
-- Bootstrap validates `COMFY_REST_EXT_CLI`, the `PATH` binary, and the versioned cache against that pin.
-- If no matching binary exists, it downloads the exact release asset plus checksum into the cache.
+- Bootstrap validates `COMFY_REST_EXT_CLI`, the `PATH` binary, and the versioned binary store against that pin.
+- If no matching binary exists, it downloads the exact release asset plus checksum into `$XDG_DATA_HOME/comfy-rest-ext`; `.cache` is only for temporary downloads.
+- After a new install it updates the managed `latest` and `~/.local/bin/comfy-rest-ext` links and prunes old managed versions. The default call remains one command and returns an absolute path.
 - A PATH binary with a different version is ignored with a warning; do not silently call bare `comfy-rest-ext` when bootstrap returns a different path. Use `"$CLI"` for subsequent commands, or prepend its directory to `PATH`.
 - Never assume Python, uv, or pipx is installed on the agent host.
 
