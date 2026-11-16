@@ -55,8 +55,14 @@ def test_build_see_through_workflow():
         "SeeThrough_SavePSD",
         "SaveImage",
     ]
-    assert result.output_prefix == "comfy-rest-ext_layers_layers_1"
+    assert result.output_prefix == "comfy-rest-ext_layers_layers_12345678"
     assert result.output_mime == "application/zip"
+
+
+def test_output_prefix_does_not_collide_on_shared_first_eight_chars():
+    first = build_see_through_task(_task(task_id="layers_1234aaaa"))
+    second = build_see_through_task(_task(task_id="layers_1234bbbb"))
+    assert first.output_prefix != second.output_prefix
 
 
 def test_build_passes_exclude_tags():

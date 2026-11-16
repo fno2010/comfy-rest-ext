@@ -46,7 +46,10 @@ def build_see_through_task(task: Any) -> BuildResult:
     else:
         exclude_tags = str(exclude_value).strip()
 
-    prefix = f"comfy-rest-ext_layers_{(task.task_id or 'task')[:8]}"
+    # Use the complete task id. Truncating it causes prefix collisions between
+    # tasks that share the same first eight characters; _collect_layer_paths
+    # would then mix outputs from an older task into the current result.
+    prefix = f"comfy-rest-ext_layers_{task.task_id or 'task'}"
     workflow: Dict[str, Any] = {
         "1": {
             "class_type": "LoadImage",
