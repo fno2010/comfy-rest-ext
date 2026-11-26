@@ -423,8 +423,8 @@ comfy-rest-ext-cli videos generate "a red cube" --turbo lightx2v-4step-v1.3
 
 | model id | 后端 | 任务 | 默认 |
 |---|---|---|---|
-| `anima-base` | Anima Base v1.0 (2B) | `t2i` | 1024², 30 steps, cfg 4 |
-| `anima-turbo` | Anima Turbo v1.0 (2B) | `t2i` | 1024², 8 steps, cfg 1 |
+| `anima-base` | Anima Base v1.0 (2B) | `t2i`, `img2img` | 1024², 30 steps, cfg 4 |
+| `anima-turbo` | Anima Turbo v1.0 (2B) | `t2i`, `img2img` | 1024², 8 steps, cfg 1 |
 | `qwen-image-2.1` | Qwen-Image 2.1 (7B) | `t2i`, `edit` | 1024², 25 steps, cfg 1 |
 | `qwen-image-2.1-turbo` | Qwen-Image 2.1 Turbo | `t2i`, `edit` | 1024², 8-step ManualSigmas |
 
@@ -466,7 +466,14 @@ curl -X POST http://host:8188/v1/images/generations \
 
 面板的 `+ Image` 表单使用的就是这条路径。
 
-### 编辑（Qwen-Image 2.1）
+### 编辑 / img2img
+
+Qwen-Image 2.1 使用 instruction edit（参考图条件），Anima 使用标准 latent img2img
+（VAEEncode + partial denoise），两者都走 `/v1/images/edits`，但语义不同：
+
+- Qwen：可以用 `<image1>`… 指令编辑；`image1` 是被编辑图。
+- Anima：`image` 是初始图，prompt 应描述**期望的完整画面**；`denoise` 控制保留程度，
+  默认 `0.55`，越高越偏离原图、越低越接近原图。它不会像 Qwen 那样可靠执行“只改背景”的指令。
 
 ```bash
 curl -X POST http://host:8188/v1/images/edits \

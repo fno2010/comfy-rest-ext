@@ -123,12 +123,12 @@ def test_override_existing_model_inherits_unspecified_fields(tmp_path):
     assert spec.id == "anima-base"
     assert spec.modality == "image"
     assert spec.family == "anima"
-    assert spec.tasks == ("t2i",)
+    assert spec.tasks == ("t2i", "img2img")
     assert spec.size is not None
     assert spec.assets["unet"] == "override.safetensors"
     assert spec.defaults["steps"] == 5
     assert spec.defaults["sampler"] == "euler"
-    assert spec.capabilities == frozenset({"negative_prompt", "n", "seed"})
+    assert spec.capabilities == frozenset({"negative_prompt", "n", "seed", "img2img"})
     assert catalog.get_model("anima-base") is spec
 
 

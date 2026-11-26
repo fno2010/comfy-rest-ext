@@ -23,9 +23,22 @@ def test_anima_defaults():
     assert norm["negative_prompt"].startswith("worst quality")
 
 
-def test_anima_rejects_edit():
+def test_anima_accepts_img2img_and_denoise():
+    norm = _normalize(
+        get_model("anima-base"),
+        {"prompt": "stylized portrait", "denoise": 0.4},
+        edit=True,
+    )
+    assert norm["denoise"] == 0.4
+
+
+def test_anima_rejects_invalid_denoise():
     with pytest.raises(BadRequest):
-        _normalize(get_model("anima-base"), {"prompt": "x"}, edit=True)
+        _normalize(
+            get_model("anima-base"),
+            {"prompt": "x", "denoise": 1.5},
+            edit=True,
+        )
 
 
 def test_n_limit_per_model():

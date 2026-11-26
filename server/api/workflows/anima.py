@@ -20,9 +20,12 @@ DEFAULT_NEGATIVE = (
 
 
 def build_anima_task(task: Any) -> BuildResult:
-    """Build an Anima T2I workflow from a generic GenerationTask."""
+    """Build an Anima T2I or latent img2img workflow."""
     turbo = is_turbo_variant(task, {"anima-turbo"})
     params: Dict[str, Any] = task.params or {}
+    is_img2img = task.task_type == "img2img"
+    if is_img2img and len(task.ref_images or []) != 1:
+        raise ValueError("Anima img2img requires exactly one input image")
 
     unet = resolve_asset(
         task,
@@ -55,6 +58,8 @@ def build_anima_task(task: Any) -> BuildResult:
     negative = params.get("negative_prompt")
     if negative is None:
         negative = "" if turbo else DEFAULT_NEGATIVE
+    denoise = float(params.get("denoise", 0.55)) if is_img2img else 1.0
+    denoise = max(0.0, min(1.0, denoise))
 
     workflow: Dict[str, Any] = {}
 
@@ -84,12 +89,37 @@ def build_anima_task(task: Any) -> BuildResult:
 
     add("5", "CLIPTextEncode", {"clip": ["2", 0], "text": task.prompt})
     add("6", "CLIPTextEncode", {"clip": ["2", 0], "text": negative})
-    add("7", "EmptyLatentImage", {
-        "width": task.width,
-        "height": task.height,
-        "batch_size": batch_size,
-    })
-    add("8", "KSampler", {
+    prefix = f"image/comfy-rest-ext/{task.model_id}_{(task.task_id or 'task')[:8]}"
+    if is_img2img:
+        add("7", "LoadImage", {"image": task.ref_images[0]})
+        add("8", "ImageScale", {
+            "image": ["7", 0],
+            "upscale_method": "lanczos",
+            "width": task.width,
+            "height": task.height,
+            "crop": "disabled",
+        })
+        add("9", "VAEEncode", {"pixels": ["8", 0], "vae": ["3", 0]})
+        latent_ref = ["9", 0]
+        next_id = 10
+        if batch_size > 1:
+            add(str(next_id), "RepeatLatentBatch", {
+                "samples": latent_ref,
+                "amount": batch_size,
+            })
+            latent_ref = [str(next_id), 0]
+            next_id += 1
+        sampler_id, decode_id, save_id = (
+            str(next_id), str(next_id + 1), str(next_id + 2)
+        )
+    else:
+        add("7", "EmptyLatentImage", {
+            "width": task.width,
+            "height": task.height,
+            "batch_size": batch_size,
+        })
+        sampler_id, decode_id, save_id = "8", "9", "10"
+    add(sampler_id, "KSampler", {
         "model": model_ref,
         "seed": task.seed,
         "steps": steps,
@@ -98,13 +128,12 @@ def build_anima_task(task: Any) -> BuildResult:
         "scheduler": scheduler,
         "positive": ["5", 0],
         "negative": ["6", 0],
-        "latent_image": ["7", 0],
-        "denoise": 1.0,
+        "latent_image": latent_ref if is_img2img else ["7", 0],
+        "denoise": denoise,
     })
-    add("9", "VAEDecode", {"samples": ["8", 0], "vae": ["3", 0]})
-    prefix = f"image/comfy-rest-ext/{task.model_id}_{(task.task_id or 'task')[:8]}"
-    add("10", "SaveImage", {
-        "images": ["9", 0],
+    add(decode_id, "VAEDecode", {"samples": [sampler_id, 0], "vae": ["3", 0]})
+    add(save_id, "SaveImage", {
+        "images": [decode_id, 0],
         "filename_prefix": prefix,
     })
 

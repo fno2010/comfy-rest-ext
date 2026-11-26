@@ -1001,8 +1001,8 @@ ws.addEventListener('message', (event) => {
 
 | model id | 任务 | 默认尺寸 | 默认采样 |
 |---|---|---|---|
-| `anima-base` | `t2i` | 1024x1024 | 30 steps / cfg 4 / euler / simple |
-| `anima-turbo` | `t2i` | 1024x1024 | 8 steps / cfg 1 / euler / simple |
+| `anima-base` | `t2i`, `img2img` | 1024x1024 | 30 steps / cfg 4 / euler / simple |
+| `anima-turbo` | `t2i`, `img2img` | 1024x1024 | 8 steps / cfg 1 / euler / simple |
 | `qwen-image-2.1` | `t2i`, `edit` | 1024x1024 | 25 steps / cfg 1 / euler / simple |
 | `qwen-image-2.1-turbo` | `t2i`, `edit` | 1024x1024 | 8-step ManualSigmas |
 | `see-through` | `decompose` | 1280x1280 | See-through LayerDiff + Marigold |
@@ -1040,7 +1040,8 @@ ws.addEventListener('message', (event) => {
 | `seed` / `steps` / `cfg` / `sampler` / `scheduler` | 扩展字段 |
 | `quality` / `style` | 接受但不改变生成参数 |
 | `output_format` | 仅支持 `png`（Qwen-Image 2.1 的 alpha 通道） |
-| `ref_images` / `image` | 可选；参考图路径、data URL 或 URL，可传数组。存在参考图时自动按 edit 处理，Qwen-Image 2.1 最多 16 张 |
+| `ref_images` / `image` | 可选；参考图路径、data URL 或 URL，可传数组。存在参考图时自动按 edit/img2img 处理，最多 16 张 |
+| `denoise` | Anima `img2img` 的初始图保留强度，0..1，默认 0.55；Qwen edit 忽略 |
 | `input` / `content` | 可选；OpenAI Responses 风格的 input_image 数组，参考图同样会映射到编辑输入 |
 | `Prefer` | 请求头；`respond-async` 时立即返回 202 + 任务记录，不等待生成完成 |
 | `stream` / `partial_images` | 不支持，返回 400 |
@@ -1058,9 +1059,9 @@ ws.addEventListener('message', (event) => {
 
 `response_format=url` 时 `data[]` 为 `{"url": "http://.../view?..."}`；URL 基址优先取 `PUBLIC_BASE_URL`，否则取请求 origin。
 
-### POST `/v1/images/edits` — 编辑（Qwen-Image 2.1）
+### POST `/v1/images/edits` — 编辑 / img2img
 
-`multipart/form-data`，字段：`model`、`prompt`、`image`（可重复，1..16 张）、`n`、`response_format`、`resolution`（0..4096，步长 32）。
+`multipart/form-data`，字段：`model`、`prompt`、`image`（可重复，Qwen 1..16 张；Anima 恰好 1 张）、`n`、`response_format`、`resolution`（Qwen，0..4096，步长 32）、`denoise`（Anima，0..1）。
 
 ```bash
 curl -X POST http://host:8188/v1/images/edits \
@@ -1070,6 +1071,16 @@ curl -X POST http://host:8188/v1/images/edits \
 ```
 
 参考图按顺序映射到 `<image1>`…`<imageN>`；`image1` 是被编辑图。`mask` 不支持（返回 400）。
+
+Anima 使用标准 latent img2img，而不是 instruction edit：`image` 是初始图，prompt 描述期望的完整画面，`denoise` 越低越接近原图。它不会可靠执行“仅替换某个区域”的指令；如果需要严格局部编辑，使用 Qwen-Image 2.1 edit 或专门 inpainting/ControlNet 工作流。
+
+```bash
+curl -X POST http://host:8188/v1/images/edits \
+  -F model=anima-turbo \
+  -F prompt='anime illustration, soft pastel, detailed' \
+  -F image=@source.png \
+  -F size=512x512 -F steps=8 -F cfg=1.0 -F denoise=0.55
+```
 
 ### 异步端点
 

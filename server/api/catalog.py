@@ -321,7 +321,7 @@ ANIMA_BASE_SPEC = register(ModelSpec(
     id="anima-base",
     modality="image",
     family="anima",
-    tasks=("t2i",),
+    tasks=("t2i", "img2img"),
     build=anima.build_anima_task,
     defaults={
         "steps": 30,
@@ -329,8 +329,9 @@ ANIMA_BASE_SPEC = register(ModelSpec(
         "sampler": "euler",
         "scheduler": "simple",
         "negative_prompt": ANIMA_NEGATIVE,
+        "denoise": 0.55,
     },
-    capabilities=frozenset({"negative_prompt", "n", "seed"}),
+    capabilities=frozenset({"negative_prompt", "n", "seed", "img2img"}),
     required_assets=(
         ("diffusion_models", "anima-base-v1.0.safetensors"),
         ("text_encoders", "qwen_3_06b_base.safetensors"),
@@ -350,14 +351,14 @@ ANIMA_BASE_SPEC = register(ModelSpec(
     max_n=8,
     output_mime="image/png",
     timeout_s=900,
-    description="Anima Base v1.0 2B anime/illustration text-to-image",
+    description="Anima Base v1.0 2B anime/illustration T2I and latent img2img",
 ))
 
 ANIMA_TURBO_SPEC = register(ModelSpec(
     id="anima-turbo",
     modality="image",
     family="anima",
-    tasks=("t2i",),
+    tasks=("t2i", "img2img"),
     build=anima.build_anima_task,
     defaults={
         "steps": 8,
@@ -365,8 +366,9 @@ ANIMA_TURBO_SPEC = register(ModelSpec(
         "sampler": "euler",
         "scheduler": "simple",
         "negative_prompt": "",
+        "denoise": 0.55,
     },
-    capabilities=frozenset({"negative_prompt", "n", "seed"}),
+    capabilities=frozenset({"negative_prompt", "n", "seed", "img2img"}),
     size=SizePolicy(
         default_width=1024,
         default_height=1024,
@@ -387,7 +389,7 @@ ANIMA_TURBO_SPEC = register(ModelSpec(
     ),
     output_mime="image/png",
     timeout_s=900,
-    description="Anima Turbo v1.0 2B anime text-to-image (8 steps)",
+    description="Anima Turbo v1.0 2B anime T2I/img2img (8 steps)",
 ))
 
 QWEN_IMAGE_POLICY = SizePolicy(
@@ -533,7 +535,7 @@ BUILDER_MODALITY = {
 
 BUILDER_TASKS = {
     "h3": frozenset({"t2va", "fl2va", "r2v"}),
-    "anima": frozenset({"t2i"}),
+    "anima": frozenset({"t2i", "img2img"}),
     "qwen_image_21": frozenset({"t2i", "edit"}),
     "see_through": frozenset({"decompose"}),
 }

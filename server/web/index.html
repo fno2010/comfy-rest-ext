@@ -448,7 +448,7 @@
     <label class="form-row" id="gen-ref-row" hidden>
       Reference images
       <input id="gen-ref-images" type="file" accept="image/*" multiple>
-      <span class="hint" id="gen-ref-hint">Qwen-Image 2.1 edit: reference them as &lt;image1&gt;… in the prompt.</span>
+      <span class="hint" id="gen-ref-hint">For instruction edits mention &lt;image1&gt;…; for Anima img2img describe the desired full result and set denoise.</span>
       <div id="gen-ref-preview" class="ref-list"></div>
     </label>
     <div id="image-fields" class="form-grid">
@@ -470,6 +470,9 @@
       </label>
       <label>Steps
         <input id="gen-steps" type="number" min="1" value="30">
+      </label>
+      <label>Denoise
+        <input id="gen-denoise" type="number" min="0" max="1" step="0.05" value="0.55">
       </label>
       <label>CFG
         <input id="gen-cfg" type="number" step="0.1" value="4.0">
@@ -791,7 +794,8 @@
 
   function modelSupportsEdit(modelId) {
     const model = state.catalog.find((item) => item.id === modelId);
-    return Boolean(model && (model.capabilities || []).includes("edit"));
+    const caps = (model && model.capabilities) || [];
+    return caps.includes("edit") || caps.includes("img2img");
   }
 
   function modelSupportsReferenceVideo(modelId) {
@@ -1793,6 +1797,7 @@
       $("gen-sampler").value = defaults.sampler || "euler";
       $("gen-scheduler").value = defaults.scheduler || "simple";
       $("gen-negative").value = defaults.negative_prompt || "";
+      $("gen-denoise").value = defaults.denoise != null ? defaults.denoise : 0.55;
     } else if (state.generateMode === "layers") {
       $("gen-layers-resolution").value = defaults.resolution || 1280;
       $("gen-layers-steps").value = defaults.steps || 30;
@@ -1954,6 +1959,7 @@
         form.append("sampler", $("gen-sampler").value.trim() || "euler");
         form.append("scheduler", $("gen-scheduler").value.trim() || "simple");
         form.append("seed", String(numberValue("gen-seed", 0)));
+        form.append("denoise", String(numberValue("gen-denoise", 0.55)));
         const negative = $("gen-negative").value.trim();
         if (negative) form.append("negative_prompt", negative);
         const size = $("gen-size").value.trim();
@@ -1977,6 +1983,7 @@
           seed: numberValue("gen-seed", 0),
           n: numberValue("gen-n", 1),
           steps: numberValue("gen-steps", 25),
+          denoise: numberValue("gen-denoise", 0.55),
           cfg: numberValue("gen-cfg", 1.0),
           sampler: $("gen-sampler").value.trim() || "euler",
           scheduler: $("gen-scheduler").value.trim() || "simple",

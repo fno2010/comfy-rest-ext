@@ -118,7 +118,7 @@ def _normalize(spec: ModelSpec, body: Dict[str, Any], *, edit: bool) -> dict:
     if not prompt or not isinstance(prompt, str):
         raise BadRequest("prompt is required", "prompt")
 
-    if edit and "edit" not in spec.tasks:
+    if edit and not ({"edit", "img2img"} & set(spec.tasks)):
         raise BadRequest(
             f"model {spec.id!r} does not support image edits", "model"
         )
@@ -169,6 +169,12 @@ def _normalize(spec: ModelSpec, body: Dict[str, Any], *, edit: bool) -> dict:
     if steps <= 0:
         raise BadRequest("steps must be a positive integer", "steps")
 
+    denoise = None
+    if "img2img" in spec.tasks:
+        denoise = _float_field(body, "denoise", spec.defaults.get("denoise", 0.55))
+        if not 0.0 <= denoise <= 1.0:
+            raise BadRequest("denoise must be between 0 and 1", "denoise")
+
     return {
         "prompt": prompt,
         "n": n,
@@ -176,6 +182,7 @@ def _normalize(spec: ModelSpec, body: Dict[str, Any], *, edit: bool) -> dict:
         "height": height,
         "seed": _int_field(body, "seed", int(spec.defaults.get("seed", 0))),
         "steps": steps,
+        "denoise": denoise,
         "cfg": _float_field(body, "cfg", spec.defaults.get("cfg", 1.0)),
         "sampler": body.get("sampler") or spec.defaults.get("sampler", "euler"),
         "scheduler": body.get("scheduler") or spec.defaults.get("scheduler", "simple"),
@@ -266,11 +273,14 @@ async def _create_task(
     if len(refs or []) > 16:
         raise BadRequest("at most 16 reference images are supported", "image")
 
+    task_type = "t2i"
+    if edit:
+        task_type = "edit" if "edit" in spec.tasks else "img2img"
     task = GenerationTask(
         task_id=f"image_{uuid.uuid4().hex}",
         status="queued",
         prompt=norm["prompt"],
-        task_type="edit" if edit else "t2i",
+        task_type=task_type,
         width=norm["width"],
         height=norm["height"],
         length=1,
@@ -280,6 +290,7 @@ async def _create_task(
         params={
             "n": norm["n"],
             "steps": norm["steps"],
+            "denoise": norm["denoise"],
             "cfg": norm["cfg"],
             "sampler": norm["sampler"],
             "scheduler": norm["scheduler"],
@@ -346,7 +357,7 @@ async def _prepare_task(
     try:
         resolved_refs = refs if edit else await _resolve_refs(body)
         if resolved_refs and not edit:
-            if "edit" not in spec.tasks:
+            if not ({"edit", "img2img"} & set(spec.tasks)):
                 return _error(
                     400,
                     f"model {model!r} does not support image edits",

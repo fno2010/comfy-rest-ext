@@ -1043,6 +1043,7 @@ func (a *app) imagesList() int {
 func (a *app) imageGenerateCmd(edit bool) *cobra.Command {
 	var model, size, out string
 	var width, height, n, seed int
+	var denoise float64
 	var images []string
 	use := "generate PROMPT"
 	short := "Generate an image synchronously"
@@ -1053,7 +1054,8 @@ func (a *app) imageGenerateCmd(edit bool) *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return a.result(a.generateImage(args[0], imageOptions{
 				model: model, size: size, width: width, height: height,
-				n: n, seed: int64(seed), out: out, images: images, edit: edit,
+				n: n, seed: int64(seed), denoise: denoise, out: out,
+				images: images, edit: edit,
 			}))
 		},
 	}
@@ -1073,6 +1075,8 @@ func (a *app) imageGenerateCmd(edit bool) *cobra.Command {
 		optional("number of images", "the model default"))
 	cmd.Flags().IntVar(&seed, "seed", 0,
 		optional("generation seed", "the model default"))
+	cmd.Flags().Float64Var(&denoise, "denoise", -1,
+		optional("img2img denoise (0..1)", "the model default (0.55 for Anima)"))
 	cmd.Flags().StringVar(&out, "out", "image.png",
 		"path for the first image; with --n > 1 later files get _2, _3; the extension does not transcode")
 	if edit {
@@ -1084,15 +1088,16 @@ func (a *app) imageGenerateCmd(edit bool) *cobra.Command {
 }
 
 type imageOptions struct {
-	model  string
-	size   string
-	width  int
-	height int
-	n      int
-	seed   int64
-	out    string
-	images []string
-	edit   bool
+	model   string
+	size    string
+	width   int
+	height  int
+	n       int
+	seed    int64
+	denoise float64
+	out     string
+	images  []string
+	edit    bool
 }
 
 func (a *app) generateImage(prompt string, opts imageOptions) int {
@@ -1118,6 +1123,9 @@ func (a *app) generateImage(prompt string, opts imageOptions) int {
 	}
 	if opts.seed != 0 {
 		payload["seed"] = opts.seed
+	}
+	if opts.denoise >= 0 {
+		payload["denoise"] = opts.denoise
 	}
 	var data []byte
 	var reqErr error

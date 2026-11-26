@@ -16,6 +16,23 @@ Prefer concrete nouns and visual relationships over stacked adjectives. State
 the intended use (poster, product shot, character sheet, editorial photo) because
 it changes framing and lighting.
 
+## Anima img2img
+
+Anima Base/Turbo support standard latent img2img through the same
+`/v1/images/edits` endpoint. This is not Qwen-style instruction editing:
+
+- send exactly one `image` (the initial image);
+- describe the **full desired result** in the prompt, not only a local change;
+- choose `denoise` deliberately: ~0.35 preserves composition, ~0.55 is a
+  moderate restyle, ~0.8 allows large changes;
+- if exact pose/identity must survive, use a pose/reference-control workflow;
+  Anima img2img alone does not provide instruction-level region control.
+
+```bash
+comfy-rest-ext images edit "anime illustration, soft pastel, detailed" \
+  --model anima-turbo --image source.png --size 512x512 --denoise 0.55
+```
+
 ## Editing
 
 For instruction-style edits, identify the image explicitly and limit the scope:

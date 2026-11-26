@@ -64,6 +64,31 @@ def test_anima_turbo_uses_8_steps_cfg1():
     assert sampler["cfg"] == 1.0
 
 
+def test_anima_img2img_encodes_input_and_uses_denoise():
+    task = _task(
+        task_id="image_img2img_1",
+        model_id="anima-turbo",
+        task_type="img2img",
+        ref_images=["source.png"],
+        params={"denoise": 0.42},
+        width=512,
+        height=768,
+    )
+    built = build_anima_task(task)
+    wf = built.workflow
+    load_id = _find(wf, "LoadImage")
+    scale_id = _find(wf, "ImageScale")
+    encode_id = _find(wf, "VAEEncode")
+    assert wf[load_id]["inputs"]["image"] == "source.png"
+    assert wf[scale_id]["inputs"]["width"] == 512
+    assert wf[scale_id]["inputs"]["height"] == 768
+    assert wf[encode_id]["inputs"]["pixels"] == [scale_id, 0]
+    sampler = wf[_find(wf, "KSampler")]["inputs"]
+    assert sampler["latent_image"] == [encode_id, 0]
+    assert sampler["denoise"] == 0.42
+    assert "EmptyLatentImage" not in [n["class_type"] for n in wf.values()]
+
+
 def test_anima_negative_default_and_batch():
     built = build_anima_task(_task(params={"n": 3}))
     wf = built.workflow
